@@ -5,9 +5,8 @@ import {
   ref,
 } from 'vue'
 
-import {
-  useDataRefresh,
-} from '../composables/useDataRefresh'
+import { useSelectedMonth } from '../composables/useSelectedMonth'
+
 
 import TransactionModal from '../components/transactions/TransactionModal.vue'
 
@@ -17,11 +16,7 @@ import {
 } from '../services/transactionService'
 
 
-const {
-  dataVersion,
-} = useDataRefresh()
 
-let lastSeenVersion = -1
 const editingTransaction = ref(null)
 const transactionModalOpen = ref(false)
 
@@ -31,11 +26,10 @@ const errorMessage = ref('')
 const accounts = ref([])
 const transactions = ref([])
 
-
-const now = new Date()
-
-const selectedYear = ref(now.getFullYear())
-const selectedMonth = ref(now.getMonth() + 1)
+const {
+  selectedYear,
+  selectedMonth,
+} = useSelectedMonth()
 
 
 function openTransactionEditor(transaction) {
@@ -329,13 +323,7 @@ function nextMonth() {
 
 
 onActivated(async () => {
-  if (lastSeenVersion === dataVersion.value) {
-    return
-  }
-
   await loadHomeData()
-
-  lastSeenVersion = dataVersion.value
 })
 </script>
 

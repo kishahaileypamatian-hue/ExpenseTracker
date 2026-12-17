@@ -9,6 +9,8 @@ import {
   useDataRefresh,
 } from '../composables/useDataRefresh'
 
+import { useRouter } from 'vue-router'
+
 import {
   archiveAccount,
   deleteAccount,
@@ -49,6 +51,25 @@ const errorMessage = ref('')
 
 const editingAccounts = ref(false)
 const editingCategories = ref(false)
+
+const router = useRouter()
+
+async function openAccountHistory(account) {
+  if (editingAccounts.value) {
+    return
+  }
+
+  try {
+    await router.push({
+      name: 'transactions',
+      query: {
+        account: String(account.id),
+      },
+    })
+  } catch (error) {
+    console.error('Account navigation failed:', error)
+  }
+}
 
 const deletingId = ref(null)
 
@@ -421,11 +442,19 @@ onActivated(async () => {
           v-if="activeAccounts.length"
           class="account-list"
         >
-<article
-  v-for="account in activeAccounts"
-  :key="account.id"
-  class="account-card"
->
+    <article
+      v-for="account in activeAccounts"
+      :key="account.id"
+      class="account-card"
+      :class="{
+        'clickable-account': !editingAccounts
+      }"
+      :role="editingAccounts ? undefined : 'button'"
+      :tabindex="editingAccounts ? undefined : 0"
+      @click="openAccountHistory(account)"
+      @keydown.enter.self.prevent="openAccountHistory(account)"
+      @keydown.space.self.prevent="openAccountHistory(account)"
+    >
   <div class="account-info">
     <span class="account-name">
       {{ account.name }}
@@ -440,6 +469,22 @@ onActivated(async () => {
     <strong>
       {{ formatCurrency(account.balance) }}
     </strong>
+
+    <svg
+  v-if="!editingAccounts"
+  class="account-history-chevron"
+  width="16"
+  height="16"
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="1.8"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+  aria-hidden="true"
+>
+  <path d="m9 18 6-6-6-6"/>
+</svg>
 
     <template v-if="editingAccounts">
       <button
@@ -624,15 +669,6 @@ onActivated(async () => {
   </div>
 </div>
 
-<button
-  v-if="archivedAccounts.length || archivedCategories.length"
-  class="archive-view-button"
-  type="button"
-  @click="archiveModalOpen = true"
->
-  View Archive
-
-</button>
 
 
         <div
@@ -642,15 +678,47 @@ onActivated(async () => {
           You don't have any categories yet.
         </div>
 
-        <button
-          class="primary-button create-new-button"
-          type="button"
-          @click="createModalOpen = true"
-        >
-          + Create New
-        </button>
+
       </section>
     </template>
+
+
+<!-- FLOATING MANAGE BUTTONS -->
+
+<button
+  class="floating-add-button floating-archive-button"
+  type="button"
+  aria-label="View archive"
+  title="View Archive"
+  @click="archiveModalOpen = true"
+>
+  <svg
+    xmlns="http://www.w3.org/2000/svg"
+    width="24"
+    height="24"
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    stroke-width="1.8"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  >
+    <rect x="2" y="3" width="20" height="5" rx="1"/>
+    <path d="M4 8v12h16V8"/>
+    <path d="M10 12h4"/>
+  </svg>
+</button>
+
+<button
+  class="floating-add-button"
+  type="button"
+  aria-label="Create new"
+  title="Create New"
+  @click="createModalOpen = true"
+>
+  +
+</button>
+
 
     <CreateNewModal
       :open="createModalOpen"

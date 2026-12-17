@@ -5,31 +5,43 @@ import {
   ref,
 } from 'vue'
 
-import {
-  useDataRefresh,
-} from '../composables/useDataRefresh'
+import { useSelectedMonth } from '../composables/useSelectedMonth'
+
+import { useRoute, useRouter } from 'vue-router'
 
 import {
   getTransactionsForMonth,
 } from '../services/transactionService'
+
+import TransactionModal from '../components/transactions/TransactionModal.vue'
 
 
 const loading = ref(true)
 const errorMessage = ref('')
 
 const transactions = ref([])
+const searchQuery = ref('')
+const selectedType = ref('all')
+const selectedAccount = ref('all')
+const route = useRoute()
+const router = useRouter()
+const selectedCategory = ref('all')
+
+const transactionTypes = [
+  { value: 'all', label: 'All' },
+  { value: 'income', label: 'Income' },
+  { value: 'expense', label: 'Expense' },
+  { value: 'transfer', label: 'Transfer' },
+]
+const editingTransaction = ref(null)
+const transactionModalOpen = ref(false)
+
+
 
 const {
-  dataVersion,
-} = useDataRefresh()
-
-let lastSeenVersion = -1
-
-const now = new Date()
-
-const selectedYear = ref(now.getFullYear())
-const selectedMonth = ref(now.getMonth() + 1)
-
+  selectedYear,
+  selectedMonth,
+} = useSelectedMonth()
 
 const monthLabel = computed(() => {
   return new Intl.DateTimeFormat(
@@ -47,11 +59,130 @@ const monthLabel = computed(() => {
   )
 })
 
+const availableAccounts = computed(() => {
+  const accounts = new Map()
+
+  for (const transaction of transactions.value) {
+    const relatedAccounts = [
+      transaction.account,
+      transaction.from_account,
+      transaction.to_account,
+    ]
+
+    for (const account of relatedAccounts) {
+      if (account?.id) {
+        accounts.set(account.id, account)
+      }
+    }
+  }
+
+  if (
+  selectedAccount.value !== 'all' &&
+  !accounts.has(selectedAccount.value)
+) {
+  accounts.set(selectedAccount.value, {
+    id: selectedAccount.value,
+    name: 'Selected Account',
+  })
+}
+
+  return [...accounts.values()].sort(
+    (a, b) => a.name.localeCompare(b.name)
+  )
+})
+
+const availableCategories = computed(() => {
+  const categories = new Map()
+
+  for (const transaction of transactions.value) {
+    const category = transaction.category
+
+    if (category?.id) {
+      categories.set(category.id, category)
+    }
+  }
+
+  return [...categories.values()].sort(
+    (a, b) => a.name.localeCompare(b.name)
+  )
+})
+
+const filteredTransactions = computed(() => {
+  const query = searchQuery.value
+    .trim()
+    .toLowerCase()
+
+  return transactions.value.filter((transaction) => {
+    const matchesType =
+      selectedType.value === 'all' ||
+      transaction.transaction_type === selectedType.value
+
+    const accountIds = [
+      transaction.account_id,
+      transaction.from_account_id,
+      transaction.to_account_id,
+    ]
+
+    const matchesAccount =
+      selectedAccount.value === 'all' ||
+      accountIds.includes(selectedAccount.value)
+
+    const matchesCategory =
+      selectedCategory.value === 'all' ||
+      transaction.category_id === selectedCategory.value
+
+    const searchableText = [
+      transaction.category?.name,
+      transaction.account?.name,
+      transaction.from_account?.name,
+      transaction.to_account?.name,
+      transaction.notes,
+      transaction.transaction_type,
+      transaction.transaction_date,
+      transaction.amount,
+      formatCurrency(transaction.amount),
+    ]
+      .filter(value => value != null)
+      .join(' ')
+      .toLowerCase()
+
+    const matchesSearch =
+      !query || searchableText.includes(query)
+
+    return (
+      matchesType &&
+      matchesAccount &&
+      matchesCategory &&
+      matchesSearch
+    )
+  })
+})
+
+const hasActiveFilters = computed(() => {
+  return (
+    searchQuery.value.trim() !== '' ||
+    selectedType.value !== 'all' ||
+    selectedAccount.value !== 'all' ||
+    selectedCategory.value !== 'all'
+  )
+})
+
+function clearFilters() {
+  searchQuery.value = ''
+  selectedType.value = 'all'
+  selectedAccount.value = 'all'
+  selectedCategory.value = 'all'
+}
+
+function selectTransactionType(type) {
+  selectedType.value = type
+  selectedCategory.value = 'all'
+}
 
 const groupedTransactions = computed(() => {
   const groups = {}
 
-  for (const transaction of transactions.value) {
+  for (const transaction of filteredTransactions.value) {
     const date = transaction.transaction_date
 
     if (!groups[date]) {
@@ -68,6 +199,33 @@ const groupedTransactions = computed(() => {
     )
 })
 
+function getDailyIncome(dayTransactions) {
+  return dayTransactions
+    .filter(
+      transaction =>
+        transaction.transaction_type === 'income' &&
+        transaction.paid
+    )
+    .reduce(
+      (total, transaction) =>
+        total + Number(transaction.amount || 0),
+      0
+    )
+}
+
+function getDailyExpenses(dayTransactions) {
+  return dayTransactions
+    .filter(
+      transaction =>
+        transaction.transaction_type === 'expense' &&
+        transaction.paid
+    )
+    .reduce(
+      (total, transaction) =>
+        total + Number(transaction.amount || 0),
+      0
+    )
+}
 
 function formatCurrency(amount) {
   return new Intl.NumberFormat(
@@ -188,6 +346,20 @@ async function loadTransactions() {
   }
 }
 
+function openTransactionEditor(transaction) {
+  editingTransaction.value = transaction
+  transactionModalOpen.value = true
+}
+
+function closeTransactionModal() {
+  transactionModalOpen.value = false
+  editingTransaction.value = null
+}
+
+async function handleTransactionUpdated() {
+  closeTransactionModal()
+  await loadTransactions()
+}
 
 function previousMonth() {
   if (selectedMonth.value === 1) {
@@ -197,7 +369,8 @@ function previousMonth() {
     selectedMonth.value -= 1
   }
 
-  loadTransactions()
+
+loadTransactions()
 }
 
 
@@ -209,18 +382,29 @@ function nextMonth() {
     selectedMonth.value += 1
   }
 
-  loadTransactions()
+
+loadTransactions()
 }
 
 
 onActivated(async () => {
-  if (lastSeenVersion === dataVersion.value) {
-    return
+  clearFilters()
+
+  const accountFromRoute = route.query.account
+
+  if (typeof accountFromRoute === 'string') {
+    selectedAccount.value = accountFromRoute
   }
 
   await loadTransactions()
 
-  lastSeenVersion = dataVersion.value
+  if (accountFromRoute) {
+    const query = { ...route.query }
+
+    delete query.account
+
+    await router.replace({ query })
+  }
 })
 </script>
 
@@ -265,6 +449,130 @@ onActivated(async () => {
       </p>
     </header>
 
+<!-- SEARCH AND FILTERS -->
+
+<section class="transaction-filters">
+
+  <!-- SEARCH BAR -->
+
+  <div class="transaction-search">
+    <svg
+      width="18"
+      height="18"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="1.8"
+      stroke-linecap="round"
+    >
+      <circle cx="11" cy="11" r="7"/>
+      <path d="m20 20-4-4"/>
+    </svg>
+
+    <input
+      v-model="searchQuery"
+      type="search"
+      placeholder="Search transactions..."
+      aria-label="Search transactions"
+    />
+
+    <button
+      v-if="searchQuery"
+      class="search-clear-button"
+      type="button"
+      aria-label="Clear search"
+      @click="searchQuery = ''"
+    >
+      ×
+    </button>
+  </div>
+
+  <!-- TRANSACTION TYPE -->
+
+  <div class="transaction-type-filters">
+    <button
+      v-for="type in transactionTypes"
+      :key="type.value"
+      type="button"
+      class="transaction-filter-chip"
+      :class="{
+        active: selectedType === type.value
+      }"
+      :aria-pressed="selectedType === type.value"
+      @click="selectTransactionType(type.value)"
+    >
+      {{ type.label }}
+    </button>
+  </div>
+
+  <!-- ACCOUNT AND CATEGORY -->
+
+  <div class="transaction-filter-grid">
+    <select
+      v-model="selectedAccount"
+      class="transaction-filter-select"
+      aria-label="Filter by account"
+    >
+      <option value="all">
+        All Accounts
+      </option>
+
+      <option
+        v-for="account in availableAccounts"
+        :key="account.id"
+        :value="account.id"
+      >
+        {{ account.name }}
+      </option>
+    </select>
+
+    <select
+      v-model="selectedCategory"
+      class="transaction-filter-select"
+      aria-label="Filter by category"
+      :disabled="selectedType === 'transfer'"
+    >
+      <option value="all">
+        All Categories
+      </option>
+
+      <option
+        v-for="category in availableCategories.filter(
+          category =>
+            selectedType === 'all' ||
+            category.type === selectedType
+        )"
+        :key="category.id"
+        :value="category.id"
+      >
+        {{ category.name }}
+      </option>
+    </select>
+  </div>
+
+  <!-- RESULTS COUNT -->
+
+  <div
+    v-if="!loading && !errorMessage"
+    class="transaction-filter-summary"
+  >
+    <span>
+      {{ filteredTransactions.length }}
+      of {{ transactions.length }}
+      transactions
+    </span>
+
+    <button
+      v-if="hasActiveFilters"
+      class="clear-filters-button"
+      type="button"
+      @click="clearFilters"
+    >
+      Clear filters
+    </button>
+  </div>
+
+</section>
 
     <!-- LOADING -->
 
@@ -296,12 +604,25 @@ onActivated(async () => {
 
     <!-- EMPTY -->
 
-    <div
-      v-else-if="!transactions.length"
-      class="empty-state"
-    >
-      No transactions for this month.
-    </div>
+<div
+  v-else-if="!filteredTransactions.length"
+  class="empty-state"
+>
+  {{
+    hasActiveFilters
+      ? 'No matching transactions.'
+      : 'No transactions for this month.'
+  }}
+
+  <button
+    v-if="hasActiveFilters"
+    class="secondary-button manage-retry-button"
+    type="button"
+    @click="clearFilters"
+  >
+    Clear Filters
+  </button>
+</div>
 
 
     <!-- TRANSACTIONS -->
@@ -312,23 +633,54 @@ onActivated(async () => {
         :key="date"
         class="day-group"
       >
-        <header class="day-heading">
-          <strong>
-            {{ getDayNumber(date) }}
-          </strong>
+<header class="day-heading">
 
-          <span>
-            {{ getWeekday(date) }}
-          </span>
-        </header>
+  <div class="day-heading-date">
+    <strong>
+      {{ getDayNumber(date) }}
+    </strong>
+
+    <span>
+      {{ getWeekday(date) }}
+    </span>
+  </div>
+
+  <div class="day-totals">
+
+    <span
+      v-if="getDailyIncome(dayTransactions) > 0"
+      class="day-total-income"
+    >
+      + {{ formatCurrency(
+        getDailyIncome(dayTransactions)
+      ) }}
+    </span>
+
+    <span
+      v-if="getDailyExpenses(dayTransactions) > 0"
+      class="day-total-expense"
+    >
+      - {{ formatCurrency(
+        getDailyExpenses(dayTransactions)
+      ) }}
+    </span>
+
+  </div>
+
+</header>
 
 
         <div class="daily-transaction-list">
-          <article
-            v-for="transaction in dayTransactions"
-            :key="transaction.id"
-            class="transaction-row"
-          >
+            <article
+              v-for="transaction in dayTransactions"
+              :key="transaction.id"
+              class="transaction-row clickable-transaction"
+              role="button"
+              tabindex="0"
+              @click="openTransactionEditor(transaction)"
+              @keydown.enter.prevent="openTransactionEditor(transaction)"
+              @keydown.space.prevent="openTransactionEditor(transaction)"
+            >
             <div class="transaction-left">
               <div class="transaction-icon">
                 {{ getTransactionIcon(transaction) }}
@@ -377,5 +729,34 @@ onActivated(async () => {
       </section>
     </div>
 
+    <TransactionModal
+      :open="transactionModalOpen"
+      :transaction="editingTransaction"
+      @close="closeTransactionModal"
+      @created="handleTransactionUpdated"
+      @deleted="handleTransactionUpdated"
+    />
+
   </section>
 </template>
+
+<style scoped>
+.clickable-transaction {
+  cursor: pointer;
+  transition: background-color 0.2s ease;
+  border-radius: 8px;
+}
+
+.clickable-transaction:hover {
+  background-color: rgba(255, 255, 255, 0.05);
+}
+
+.clickable-transaction:active {
+  background-color: rgba(255, 255, 255, 0.09);
+}
+
+.clickable-transaction:focus-visible {
+  outline: 2px solid #b38add;
+  outline-offset: 2px;
+}
+</style>

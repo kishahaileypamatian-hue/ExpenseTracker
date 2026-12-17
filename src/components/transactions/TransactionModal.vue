@@ -3,6 +3,9 @@ import {
   computed,
   ref,
   watch,
+  onMounted,
+  onUnmounted,
+  onDeactivated,
 } from 'vue'
 
 import { getAccounts } from '../../services/accountService'
@@ -38,8 +41,10 @@ const {
   markDataChanged,
 } = useDataRefresh()
 
+const duplicating = ref(false)
+
 const editing = computed(() => {
-  return !!props.transaction
+  return !!props.transaction && !duplicating.value
 })
 
 const emit = defineEmits([
@@ -58,6 +63,110 @@ const deleting = ref(false)
 
 const accountDropdownOpen = ref(false)
 const categoryDropdownOpen = ref(false)
+
+const accountDropdownRef = ref(null)
+const categoryDropdownRef = ref(null)
+
+const fromAccountDropdownOpen = ref(false)
+const toAccountDropdownOpen = ref(false)
+
+const fromAccountDropdownRef = ref(null)
+const toAccountDropdownRef = ref(null)
+
+function closeAllDropdowns() {
+  accountDropdownOpen.value = false
+  categoryDropdownOpen.value = false
+  fromAccountDropdownOpen.value = false
+  toAccountDropdownOpen.value = false
+}
+
+function toggleFromAccountDropdown() {
+  const shouldOpen = !fromAccountDropdownOpen.value
+
+  closeAllDropdowns()
+
+  fromAccountDropdownOpen.value = shouldOpen
+}
+
+function toggleToAccountDropdown() {
+  const shouldOpen = !toAccountDropdownOpen.value
+
+  closeAllDropdowns()
+
+  toAccountDropdownOpen.value = shouldOpen
+}
+
+function toggleCategoryDropdown() {
+  const shouldOpen = !categoryDropdownOpen.value
+
+  closeAllDropdowns()
+
+  categoryDropdownOpen.value = shouldOpen
+}
+
+function toggleAccountDropdown() {
+  const shouldOpen = !accountDropdownOpen.value
+
+  closeAllDropdowns()
+
+  accountDropdownOpen.value = shouldOpen
+}
+
+function handleOutsideClick(event) {
+  if (!props.open) {
+    return
+  }
+
+  const dropdowns = [
+    [categoryDropdownOpen, categoryDropdownRef],
+    [accountDropdownOpen, accountDropdownRef],
+    [fromAccountDropdownOpen, fromAccountDropdownRef],
+    [toAccountDropdownOpen, toAccountDropdownRef],
+  ]
+
+  for (const [isOpen, dropdownRef] of dropdowns) {
+    if (
+      isOpen.value &&
+      !dropdownRef.value?.contains(event.target)
+    ) {
+      isOpen.value = false
+    }
+  }
+}
+
+function handleEscape(event) {
+  if (props.open && event.key === 'Escape') {
+    closeAllDropdowns()
+  }
+}
+
+onMounted(() => {
+  document.addEventListener(
+    'pointerdown',
+    handleOutsideClick
+  )
+
+  document.addEventListener(
+    'keydown',
+    handleEscape
+  )
+})
+
+onUnmounted(() => {
+  document.removeEventListener(
+    'pointerdown',
+    handleOutsideClick
+  )
+
+  document.removeEventListener(
+    'keydown',
+    handleEscape
+  )
+})
+
+onDeactivated(() => {
+  closeAllDropdowns()
+})
 
 const fromAccountId = ref('')
 const toAccountId = ref('')
@@ -95,6 +204,18 @@ const availableToAccounts = computed(() => {
 const selectedAccount = computed(() => {
   return accounts.value.find(
     (account) => account.id === accountId.value
+  )
+})
+
+const selectedFromAccount = computed(() => {
+  return accounts.value.find(
+    (account) => account.id === fromAccountId.value
+  )
+})
+
+const selectedToAccount = computed(() => {
+  return accounts.value.find(
+    (account) => account.id === toAccountId.value
   )
 })
 
@@ -292,8 +413,19 @@ async function loadOptions() {
   }
 }
 
+function handleDuplicate() {
+  closeAllDropdowns()
+
+  duplicating.value = true
+
+  transactionDate.value = getLocalDate()
+  transactionTime.value = getLocalTime()
+
+  errorMessage.value = ''
+}
 
 function closeModal() {
+  closeAllDropdowns()
   emit('close')
 }
 
@@ -427,24 +559,29 @@ emit('close')
 
 watch(
   () => props.open,
-  async (open) => {
-    if (!open) {
+  async (isOpen) => {
+    closeAllDropdowns()
+    duplicating.value = false
+
+    if (!isOpen) {
       return
     }
 
     initializing.value = true
 
     try {
-      await loadOptions()
       resetForm()
+      await loadOptions()
     } finally {
       initializing.value = false
     }
-  }
+  },
+  { immediate: true }
 )
 
-
 watch(type, () => {
+  closeAllDropdowns()
+
   if (initializing.value) {
     return
   }
@@ -585,12 +722,16 @@ watch(fromAccountId, () => {
               Category
             </span>
 
-            <div class="soft-select">
-              <button
-                type="button"
-                class="soft-select-trigger"
-                @click="categoryDropdownOpen = !categoryDropdownOpen"
-              >
+<div
+  ref="categoryDropdownRef"
+  class="soft-select"
+>
+  <button
+    type="button"
+    class="soft-select-trigger"
+    :aria-expanded="categoryDropdownOpen"
+    @click="toggleCategoryDropdown"
+  >
                 <span>
                   {{
                     selectedCategory
@@ -657,12 +798,16 @@ watch(fromAccountId, () => {
     Account
   </span>
 
-  <div class="soft-select">
-    <button
-      type="button"
-      class="soft-select-trigger"
-      @click="accountDropdownOpen = !accountDropdownOpen"
-    >
+<div
+  ref="accountDropdownRef"
+  class="soft-select"
+>
+  <button
+    type="button"
+    class="soft-select-trigger"
+    :aria-expanded="accountDropdownOpen"
+    @click="toggleAccountDropdown"
+  >
       <span>
         {{
           selectedAccount?.name ||
@@ -679,16 +824,7 @@ watch(fromAccountId, () => {
       v-if="accountDropdownOpen"
       class="soft-select-menu"
     >
-      <button
-        type="button"
-        class="soft-select-option soft-select-placeholder-option"
-        @click="
-          accountId = '';
-          accountDropdownOpen = false
-        "
-      >
-        Select account
-      </button>
+   
 
       <button
         v-for="account in accounts"
@@ -773,45 +909,106 @@ watch(fromAccountId, () => {
             </label>
 
 
-            <label>
-              <span>
-                From Account
-              </span>
+<label>
+  <span>
+    From Account
+  </span>
 
-              <select v-model="fromAccountId">
-                <option
-                  v-for="account in accounts"
-                  :key="account.id"
-                  :value="account.id"
-                >
-                  {{ account.name }}
-                </option>
-              </select>
-            </label>
+  <div
+    ref="fromAccountDropdownRef"
+    class="soft-select"
+  >
+    <button
+      type="button"
+      class="soft-select-trigger"
+      :aria-expanded="fromAccountDropdownOpen"
+      @click="toggleFromAccountDropdown"
+    >
+      <span>
+        {{
+          selectedFromAccount?.name ||
+          'Select account'
+        }}
+      </span>
+
+      <span class="soft-select-chevron">
+        ⌄
+      </span>
+    </button>
+
+    <div
+      v-if="fromAccountDropdownOpen"
+      class="soft-select-menu"
+    >
+      <button
+        v-for="account in accounts"
+        :key="account.id"
+        type="button"
+        class="soft-select-option"
+        :class="{
+          selected: account.id === fromAccountId
+        }"
+        @click="
+          fromAccountId = account.id;
+          closeAllDropdowns()
+        "
+      >
+        {{ account.name }}
+      </button>
+    </div>
+  </div>
+</label>
 
 
-            <label>
-              <span>
-                To Account
-              </span>
+           <label>
+  <span>
+    To Account
+  </span>
 
-              <select v-model="toAccountId">
-                <option
-                  value=""
-                  disabled
-                >
-                  Select account
-                </option>
+  <div
+    ref="toAccountDropdownRef"
+    class="soft-select"
+  >
+    <button
+      type="button"
+      class="soft-select-trigger"
+      :aria-expanded="toAccountDropdownOpen"
+      @click="toggleToAccountDropdown"
+    >
+      <span>
+        {{
+          selectedToAccount?.name ||
+          'Select account'
+        }}
+      </span>
 
-                <option
-                  v-for="account in availableToAccounts"
-                  :key="account.id"
-                  :value="account.id"
-                >
-                  {{ account.name }}
-                </option>
-              </select>
-            </label>
+      <span class="soft-select-chevron">
+        ⌄
+      </span>
+    </button>
+
+    <div
+      v-if="toAccountDropdownOpen"
+      class="soft-select-menu"
+    >
+      <button
+        v-for="account in availableToAccounts"
+        :key="account.id"
+        type="button"
+        class="soft-select-option"
+        :class="{
+          selected: account.id === toAccountId
+        }"
+        @click="
+          toAccountId = account.id;
+          closeAllDropdowns()
+        "
+      >
+        {{ account.name }}
+      </button>
+    </div>
+  </div>
+</label>
           </div>
 
 
@@ -843,6 +1040,30 @@ watch(fromAccountId, () => {
 >
   {{ errorMessage }}
 </p>
+
+<button
+  v-if="editing"
+  class="duplicate-transaction-button"
+  type="button"
+  :disabled="saving || deleting || loading"
+  @click="handleDuplicate"
+>
+  <svg
+    width="16"
+    height="16"
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    stroke-width="1.8"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  >
+    <rect x="8" y="8" width="13" height="13" rx="2"/>
+    <path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/>
+  </svg>
+
+  Duplicate Transaction
+</button>
 
 <button
   v-if="editing"

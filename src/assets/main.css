@@ -2782,3 +2782,520 @@ input[type='number'] {
 .transaction-form label {
   overflow: visible;
 }
+
+/* Clickable transaction rows */
+
+.clickable-transaction {
+  cursor: pointer;
+  transition: background-color 0.2s ease;
+  border-radius: 8px;
+}
+
+.clickable-transaction:hover {
+  background-color: rgba(255, 255, 255, 0.05);
+}
+
+.clickable-transaction:active {
+  background-color: rgba(255, 255, 255, 0.09);
+}
+
+.clickable-transaction:focus-visible {
+  outline: 2px solid #b38add;
+  outline-offset: 2px;
+}
+
+
+/* =========================================================
+   MANAGE FLOATING BUTTONS
+========================================================= */
+
+.floating-archive-button {
+  right: max(
+    96px,
+    calc((100vw - 720px) / 2 + 96px)
+  );
+
+  width: 48px;
+  height: 48px;
+
+  bottom: 103px;
+
+  color: var(--purple-light);
+
+  background: #292431;
+
+  border: 1px solid rgba(181, 139, 230, 0.4);
+
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.25);
+}
+
+.floating-archive-button:hover {
+  background: #382d43;
+}
+
+@media (max-width: 600px) {
+  .floating-archive-button {
+    right: 90px;
+    bottom: 96px;
+
+    width: 48px;
+    height: 48px;
+  }
+}
+
+/* =========================================================
+   MANAGE ACTION BUTTONS
+========================================================= */
+
+.rename-button,
+.archive-button,
+.delete-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+
+  padding: 7px 12px;
+  min-height: 30px;
+
+  border: 1px solid transparent;
+  border-radius: 8px;
+
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 600;
+
+  cursor: pointer;
+  white-space: nowrap;
+
+  transition: all 0.2s ease;
+}
+
+/* Rename */
+
+.rename-button {
+  color: #d2b1f5;
+  background: rgba(181, 139, 230, 0.10);
+  border-color: rgba(181, 139, 230, 0.25);
+}
+
+.rename-button:hover {
+  background: rgba(181, 139, 230, 0.22);
+  border-color: rgba(181, 139, 230, 0.45);
+}
+
+/* Archive */
+
+.archive-button {
+  color: #bcb4cb;
+  background: rgba(188, 180, 203, 0.07);
+  border-color: rgba(188, 180, 203, 0.20);
+}
+
+.archive-button:hover {
+  background: rgba(188, 180, 203, 0.16);
+  border-color: rgba(188, 180, 203, 0.35);
+}
+
+/* Delete */
+
+.delete-button {
+  color: #e6a0af;
+  background: rgba(230, 160, 175, 0.08);
+  border-color: rgba(230, 160, 175, 0.22);
+}
+
+.delete-button:hover {
+  background: rgba(230, 160, 175, 0.18);
+  border-color: rgba(230, 160, 175, 0.40);
+}
+
+/* Button interaction */
+
+.rename-button:active,
+.archive-button:active,
+.delete-button:active {
+  transform: scale(0.96);
+}
+
+/* Button spacing */
+
+.manage-row-actions,
+.category-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* Mobile responsiveness */
+
+@media (max-width: 600px) {
+  .rename-button,
+  .archive-button,
+  .delete-button {
+    padding: 6px 9px;
+    font-size: 10px;
+  }
+
+  .manage-row-actions,
+  .category-actions {
+    gap: 5px;
+  }
+}
+
+/* =========================================================
+   TRANSACTION SEARCH AND FILTERS
+========================================================= */
+
+.transaction-filters {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+
+  margin-bottom: 26px;
+}
+
+
+/* SEARCH BAR */
+
+.transaction-search {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+
+  min-height: 46px;
+  padding: 0 14px;
+
+  color: var(--purple-light);
+  background: rgba(181, 139, 230, 0.05);
+
+  border: 1px solid rgba(181, 139, 230, 0.18);
+  border-radius: 12px;
+
+  transition: border-color 0.2s ease;
+}
+
+.transaction-search:focus-within {
+  border-color: rgba(181, 139, 230, 0.65);
+}
+
+.transaction-search svg {
+  flex-shrink: 0;
+}
+
+.transaction-search input {
+  flex: 1;
+  width: 100%;
+  min-width: 0;
+
+  padding: 13px 0;
+
+  color: #e9e3ef;
+  background: transparent;
+
+  border: none;
+  outline: none;
+
+  font: inherit;
+  font-size: 13px;
+}
+
+.transaction-search input::placeholder {
+  color: #8c8396;
+}
+
+.transaction-search input::-webkit-search-cancel-button {
+  -webkit-appearance: none;
+}
+
+.search-clear-button {
+  padding: 0 4px;
+
+  color: #b7a4c8;
+  background: transparent;
+
+  border: none;
+
+  font-size: 20px;
+  cursor: pointer;
+}
+
+
+/* TRANSACTION TYPE CHIPS */
+
+.transaction-type-filters {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.transaction-filter-chip {
+  padding: 10px 8px;
+
+  color: #bcb0c9;
+  background: rgba(181, 139, 230, 0.05);
+
+  border: 1px solid rgba(181, 139, 230, 0.14);
+  border-radius: 10px;
+
+  font: inherit;
+  font-size: 12px;
+  font-weight: 500;
+
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.transaction-filter-chip:hover {
+  background: rgba(181, 139, 230, 0.15);
+}
+
+.transaction-filter-chip.active {
+  color: #21162c;
+
+  background: linear-gradient(
+    135deg,
+    #d5b5f3,
+    #ad7cdb
+  );
+
+  border-color: transparent;
+
+  font-weight: 600;
+}
+
+
+/* ACCOUNT AND CATEGORY DROPDOWNS */
+
+.transaction-filter-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.transaction-filter-select {
+  width: 100%;
+  min-width: 0;
+
+  padding: 11px 12px;
+
+  color: #d6c5e5;
+  background: #242029;
+
+  border: 1px solid rgba(181, 139, 230, 0.18);
+  border-radius: 10px;
+
+  font: inherit;
+  font-size: 12px;
+
+  color-scheme: dark;
+  cursor: pointer;
+}
+
+.transaction-filter-select:focus {
+  outline: none;
+  border-color: #b58be6;
+}
+
+.transaction-filter-select option {
+  color: #e9e3ef;
+  background: #242029;
+}
+
+.transaction-filter-select:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+
+/* FILTER SUMMARY */
+
+.transaction-filter-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+
+  min-height: 22px;
+
+  color: #8f8699;
+  font-size: 11px;
+}
+
+.clear-filters-button {
+  padding: 4px 0;
+
+  color: var(--purple-light);
+  background: transparent;
+
+  border: none;
+
+  font: inherit;
+  font-size: 11px;
+
+  cursor: pointer;
+}
+
+.clear-filters-button:hover {
+  text-decoration: underline;
+}
+
+
+/* MOBILE RESPONSIVENESS */
+
+@media (max-width: 600px) {
+  .transaction-filters {
+    gap: 10px;
+    margin-bottom: 22px;
+  }
+
+  .transaction-type-filters {
+    gap: 5px;
+  }
+
+  .transaction-filter-chip {
+    padding: 9px 5px;
+    font-size: 11px;
+  }
+
+  .transaction-filter-select {
+    font-size: 11px;
+  }
+}
+
+/* =========================================================
+   DAILY TRANSACTION TOTALS
+========================================================= */
+
+.day-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.day-heading-date {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.day-totals {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 4px;
+
+  flex-shrink: 0;
+}
+
+.day-heading .day-total-income,
+.day-heading .day-total-expense {
+  font-size: 12px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.day-heading .day-total-income {
+  color: #afd8c5;
+}
+
+.day-heading .day-total-expense {
+  color: #e6a0af;
+}
+
+@media (max-width: 600px) {
+  .day-heading .day-total-income,
+  .day-heading .day-total-expense {
+    font-size: 11px;
+  }
+}
+
+/* =========================================================
+   DUPLICATE TRANSACTION
+========================================================= */
+
+.duplicate-transaction-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+
+  width: 100%;
+  min-height: 44px;
+
+  margin-top: 18px;
+  margin-bottom: 10px;
+  padding: 12px 16px;
+
+  color: var(--purple-light);
+  background: rgba(181, 139, 230, 0.08);
+
+  border: 1px solid rgba(181, 139, 230, 0.25);
+  border-radius: 12px;
+
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.duplicate-transaction-button:hover {
+  background: rgba(181, 139, 230, 0.16);
+  border-color: rgba(181, 139, 230, 0.45);
+}
+
+.duplicate-transaction-button:active {
+  transform: scale(0.98);
+}
+
+.duplicate-transaction-button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* =========================================================
+   ACCOUNT TRANSACTION HISTORY
+========================================================= */
+
+.clickable-account {
+  cursor: pointer;
+
+  transition:
+    background-color 0.2s ease,
+    border-color 0.2s ease,
+    transform 0.2s ease;
+}
+
+.clickable-account:hover {
+  background-color: rgba(181, 139, 230, 0.07);
+  border-color: rgba(181, 139, 230, 0.4);
+}
+
+.clickable-account:active {
+  transform: scale(0.99);
+}
+
+.clickable-account:focus-visible {
+  outline: 2px solid var(--purple-light);
+  outline-offset: 3px;
+}
+
+.account-history-chevron {
+  flex-shrink: 0;
+
+  color: var(--purple-light);
+  opacity: 0.5;
+
+  transition:
+    transform 0.2s ease,
+    opacity 0.2s ease;
+}
+
+.clickable-account:hover .account-history-chevron {
+  transform: translateX(3px);
+  opacity: 1;
+}
