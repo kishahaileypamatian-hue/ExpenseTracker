@@ -14,6 +14,7 @@ import {
 } from '../services/transactionService'
 
 import TransactionModal from '../components/transactions/TransactionModal.vue'
+import TransactionPreview from '../components/transactions/TransactionPreview.vue'
 
 
 const loading = ref(true)
@@ -34,6 +35,10 @@ const transactionTypes = [
   { value: 'transfer', label: 'Transfer' },
 ]
 const editingTransaction = ref(null)
+
+const previewTransaction = ref(null)
+const transactionPreviewOpen = ref(false)
+
 const transactionModalOpen = ref(false)
 
 
@@ -98,8 +103,25 @@ const availableCategories = computed(() => {
     const category = transaction.category
 
     if (category?.id) {
-      categories.set(category.id, category)
+      categories.set(String(category.id), {
+        ...category,
+        id: String(category.id),
+      })
     }
+  }
+
+  if (
+    selectedCategory.value !== 'all' &&
+    !categories.has(selectedCategory.value)
+  ) {
+    categories.set(selectedCategory.value, {
+      id: selectedCategory.value,
+      name:
+        selectedCategory.value === 'uncategorized'
+          ? 'Uncategorized'
+          : 'Selected Category',
+      type: selectedType.value,
+    })
   }
 
   return [...categories.values()].sort(
@@ -129,7 +151,12 @@ const filteredTransactions = computed(() => {
 
     const matchesCategory =
       selectedCategory.value === 'all' ||
-      transaction.category_id === selectedCategory.value
+      (
+        selectedCategory.value === 'uncategorized'
+          ? !transaction.category_id
+          : String(transaction.category_id) ===
+            String(selectedCategory.value)
+      )
 
     const searchableText = [
       transaction.category?.name,
@@ -347,7 +374,20 @@ async function loadTransactions() {
 }
 
 function openTransactionEditor(transaction) {
+  previewTransaction.value = transaction
+  transactionPreviewOpen.value = true
+}
+
+function closeTransactionPreview() {
+  transactionPreviewOpen.value = false
+  previewTransaction.value = null
+}
+
+function editPreviewTransaction(transaction) {
   editingTransaction.value = transaction
+
+  closeTransactionPreview()
+
   transactionModalOpen.value = true
 }
 
@@ -391,17 +431,36 @@ onActivated(async () => {
   clearFilters()
 
   const accountFromRoute = route.query.account
+  const categoryFromRoute = route.query.category
+  const typeFromRoute = route.query.type
 
   if (typeof accountFromRoute === 'string') {
     selectedAccount.value = accountFromRoute
   }
 
+  if (
+    typeof typeFromRoute === 'string' &&
+    ['income', 'expense', 'transfer'].includes(typeFromRoute)
+  ) {
+    selectedType.value = typeFromRoute
+  }
+
+  if (typeof categoryFromRoute === 'string') {
+    selectedCategory.value = categoryFromRoute
+  }
+
   await loadTransactions()
 
-  if (accountFromRoute) {
+  if (
+    accountFromRoute ||
+    categoryFromRoute ||
+    typeFromRoute
+  ) {
     const query = { ...route.query }
 
     delete query.account
+    delete query.category
+    delete query.type
 
     await router.replace({ query })
   }
@@ -728,6 +787,13 @@ onActivated(async () => {
         </div>
       </section>
     </div>
+
+    <TransactionPreview
+      :open="transactionPreviewOpen"
+      :transaction="previewTransaction"
+      @close="closeTransactionPreview"
+      @edit="editPreviewTransaction"
+    />
 
     <TransactionModal
       :open="transactionModalOpen"

@@ -189,3 +189,74 @@ export async function getAllAccounts() {
 
   return data
 }
+
+export async function getBalanceHistory() {
+  const {
+    data: { user },
+    error: userError,
+  } = await supabase.auth.getUser()
+
+  if (userError) {
+    throw userError
+  }
+
+  if (!user) {
+    throw new Error('You must be logged in.')
+  }
+
+  async function fetchAllRows(table, columns) {
+    const rows = []
+    const pageSize = 500
+
+    let start = 0
+
+    while (true) {
+      const { data, error } = await supabase
+        .from(table)
+        .select(columns)
+        .eq('user_id', user.id)
+        .order('id', { ascending: true })
+        .range(start, start + pageSize - 1)
+
+      if (error) {
+        throw error
+      }
+
+      rows.push(...data)
+
+      if (data.length < pageSize) {
+        break
+      }
+
+      start += pageSize
+    }
+
+    return rows
+  }
+
+  const [accounts, transactions] = await Promise.all([
+    fetchAllRows(
+      'accounts',
+      'id, balance, created_at, archived'
+    ),
+
+    fetchAllRows(
+      'transactions',
+      `
+        id,
+        transaction_type,
+        amount,
+        account_id,
+        from_account_id,
+        to_account_id,
+        transaction_date,
+        paid
+      `
+    ),
+  ])
+
+  return {
+    accounts,
+    transactions,
+  }
+}

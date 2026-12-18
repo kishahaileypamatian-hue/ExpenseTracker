@@ -8,6 +8,7 @@ import AppLayout from '../layouts/AppLayout.vue'
 import HomeView from '../views/HomeView.vue'
 import TransactionsView from '../views/TransactionsView.vue'
 import ManageView from '../views/ManageView.vue'
+import AnalyticsView from '../views/AnalyticsView.vue'
 
 const routes = [
   {
@@ -46,6 +47,12 @@ const routes = [
         path: 'transactions',
         name: 'transactions',
         component: TransactionsView,
+      },
+      
+      {
+        path: 'analytics',
+        name: 'analytics',
+        component: AnalyticsView,
       },
 
       {

@@ -5,6 +5,8 @@ import {
   ref,
 } from 'vue'
 
+import { useRouter } from 'vue-router'
+
 import { useSelectedMonth } from '../composables/useSelectedMonth'
 
 
@@ -16,7 +18,7 @@ import {
 } from '../services/transactionService'
 
 
-
+const router = useRouter()
 const editingTransaction = ref(null)
 const transactionModalOpen = ref(false)
 
@@ -31,13 +33,18 @@ const {
   selectedMonth,
 } = useSelectedMonth()
 
+function openCategoryTransactions(category, type) {
+  router.push({
+    name: 'transactions',
 
-function openTransactionEditor(transaction) {
-  editingTransaction.value = transaction
-  transactionModalOpen.value = true
-  
+    query: {
+      type,
+      category: category.id
+        ? String(category.id)
+        : 'uncategorized',
+    },
+  })
 }
-
 
 function closeTransactionModal() {
   transactionModalOpen.value = false
@@ -112,16 +119,20 @@ const incomeCategoryTotals = computed(() => {
 
     const icon =
       transaction.category?.icon || '+'
+      const id = transaction.category_id || null
 
-    if (!totals[name]) {
-      totals[name] = {
+    const key = id || 'uncategorized'
+
+    if (!totals[key]) {
+      totals[key] = {
+        id,
         name,
         icon,
         amount: 0,
       }
     }
 
-    totals[name].amount +=
+    totals[key].amount +=
       Number(transaction.amount || 0)
   }
 
@@ -147,16 +158,20 @@ const expenseCategoryTotals = computed(() => {
 
     const icon =
       transaction.category?.icon || '•'
+      const id = transaction.category_id || null
 
-    if (!totals[name]) {
-      totals[name] = {
+    const key = id || 'uncategorized'
+
+    if (!totals[key]) {
+      totals[key] = {
+        id,
         name,
         icon,
         amount: 0,
       }
     }
 
-    totals[name].amount +=
+    totals[key].amount +=
       Number(transaction.amount || 0)
   }
 
@@ -321,7 +336,6 @@ function nextMonth() {
   loadHomeData()
 }
 
-
 onActivated(async () => {
   await loadHomeData()
 })
@@ -442,8 +456,13 @@ onActivated(async () => {
           >
             <article
               v-for="category in incomeCategoryTotals"
-              :key="category.name"
-              class="transaction-row"
+              :key="category.id || 'uncategorized'"
+              class="transaction-row clickable-category"
+              role="button"
+              tabindex="0"
+              @click="openCategoryTransactions(category, 'income')"
+              @keydown.enter.prevent="openCategoryTransactions(category, 'income')"
+              @keydown.space.prevent="openCategoryTransactions(category, 'income')"
             >
               <div class="transaction-left">
                 <div class="transaction-icon">
@@ -485,8 +504,13 @@ onActivated(async () => {
         >
           <article
             v-for="category in expenseCategoryTotals"
-            :key="category.name"
-            class="transaction-row"
+            :key="category.id || 'uncategorized'"
+            class="transaction-row clickable-category"
+            role="button"
+            tabindex="0"
+            @click="openCategoryTransactions(category, 'expense')"
+            @keydown.enter.prevent="openCategoryTransactions(category, 'expense')"
+            @keydown.space.prevent="openCategoryTransactions(category, 'expense')"
           >
             <div class="transaction-left">
               <div class="transaction-icon">
